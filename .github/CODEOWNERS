@@ -122,6 +122,10 @@
 /editor/translations/                         @godotengine/editor @godotengine/i18n
 /editor/translations/**/SCsub                 @godotengine/editor @godotengine/i18n @godotengine/buildsystem
 
+# fpgames (kimau/godot fork only)
+
+/fpgames/                                     @kimau @godotengine/buildsystem
+
 # Main
 
 /main/                                        @godotengine/core
