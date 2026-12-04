@@ -132,6 +132,7 @@
 
 /misc/                                        @godotengine/buildsystem
 /misc/extension_api_validation/               @godotengine/gdextension @godotengine/dotnet
+/misc/fastbuild/                              @kimau @godotengine/buildsystem
 
 # Modules
 

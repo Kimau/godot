@@ -258,6 +258,7 @@ opts.Add(BoolVariable("ninja_auto_run", "Run ninja automatically after generatin
 opts.Add("ninja_file", "Path to the generated ninja file", "build.ninja")
 opts.Add(BoolVariable("compiledb", "Generate compilation DB (`compile_commands.json`) for external tools", False))
 opts.Add(BoolVariable("compiledb_gen_only", "Exit after building the compilation database", False))
+opts.Add(BoolVariable("fastbuild", "Compile with FASTBuild instead of SCons (see `misc/fastbuild/README.md`)", False))
 opts.Add(
     "num_jobs",
     "Use up to N jobs when compiling (equivalent to `-j N`). Defaults to max jobs - 1. Ignored if -j is used.",
@@ -1242,6 +1243,29 @@ if "c_compiler_launcher" in env:
 
 if "cpp_compiler_launcher" in env:
     env["CXX"] = " ".join([env["cpp_compiler_launcher"], env["CXX"]])
+
+# FASTBuild hand-off: `misc/fastbuild/build.py` re-runs SCons with `fastbuild=no` to write
+# the compilation database and generated sources, compiles with FBuild, then replays the
+# archive and link commands. Exit before the build graph is set up, so this run builds nothing.
+if env["fastbuild"] and not env.GetOption("clean") and not env.GetOption("help"):
+    if env["platform"] != "windows" or not env.msvc:
+        print_error("`fastbuild=yes` currently only supports Windows builds with MSVC or `use_llvm=yes` (clang-cl).")
+        Exit(255)
+
+    import subprocess
+
+    import SCons
+
+    fastbuild_cmd = [sys.executable, "misc/fastbuild/build.py", "--from-scons", "--target", env["target"]]
+    fastbuild_cmd += ["--arch", env["arch"], "--llvm" if env["use_llvm"] else "--no-llvm"]
+    if env.GetOption("no_exec"):
+        fastbuild_cmd += ["--dry-run"]
+    fastbuild_cmd += ["--"] + [f"{key}={value}" for key, value in ARGLIST if key != "fastbuild"]
+    # Hand over the MSVC environment SCons set up, and let `python -m SCons` find this SCons.
+    fastbuild_env = {**os.environ, **{key.upper(): str(value) for key, value in env["ENV"].items()}}
+    scons_path = os.path.dirname(os.path.dirname(os.path.abspath(SCons.__file__)))
+    fastbuild_env["PYTHONPATH"] = os.pathsep.join(filter(None, [scons_path, os.environ.get("PYTHONPATH")]))
+    Exit(subprocess.call(fastbuild_cmd, cwd=Dir("#").abspath, env=fastbuild_env))
 
 # Build subdirs, the build order is dependent on link order.
 Export("env")
